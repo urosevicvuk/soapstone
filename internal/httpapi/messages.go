@@ -55,6 +55,8 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.metrics.messagesCreated.Inc()
+
 	// 201 Created, a Location kaže gde se nova poruka čita.
 	w.Header().Set("Location", "/api/messages/"+strconv.FormatInt(msg.ID, 10))
 	s.writeJSON(w, http.StatusCreated, msg)

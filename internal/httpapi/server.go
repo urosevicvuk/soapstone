@@ -21,11 +21,14 @@ type Server struct {
 	hostname string
 	index    *template.Template
 	mux      *http.ServeMux
+	metrics  *metrics
+	chaosCfg Chaos
 }
 
 // New pravi server sa svim rutama. Vraćeni Server je http.Handler, pa se
-// prosleđuje direktno http.Server-u ili httptest-u.
-func New(st store.Store, log *slog.Logger, color string) *Server {
+// prosleđuje direktno http.Server-u ili httptest-u. Chaos{} znači bez
+// namernih kvarova.
+func New(st store.Store, log *slog.Logger, color string, chaos Chaos) *Server {
 	// Hostname je ime mašine, kontejnera ili poda na kom proces radi. Na
 	// stranici se vidi koja kopija aplikacije je odgovorila.
 	hostname, err := os.Hostname()
@@ -40,18 +43,22 @@ func New(st store.Store, log *slog.Logger, color string) *Server {
 		hostname: hostname,
 		index:    template.Must(template.ParseFS(web.FS, "index.html")),
 		mux:      http.NewServeMux(),
+		metrics:  newMetrics(chaos),
+		chaosCfg: chaos,
 	}
 
 	// Rute: metod, putanja i handler. {id} je deo putanje koji handler čita
-	// sa r.PathValue("id"), a {$} znači „tačno /“, bez ičega posle.
+	// sa r.PathValue("id"), a {$} znači „tačno /“, bez ičega posle. Samo
+	// /api rute prolaze kroz chaos.
 	s.mux.HandleFunc("GET /{$}", s.handleIndex)
-	s.mux.HandleFunc("GET /api/messages", s.handleList)
-	s.mux.HandleFunc("POST /api/messages", s.handleCreate)
-	s.mux.HandleFunc("GET /api/messages/{id}", s.handleGet)
-	s.mux.HandleFunc("DELETE /api/messages/{id}", s.handleDelete)
+	s.mux.Handle("GET /api/messages", s.chaos(s.handleList))
+	s.mux.Handle("POST /api/messages", s.chaos(s.handleCreate))
+	s.mux.Handle("GET /api/messages/{id}", s.chaos(s.handleGet))
+	s.mux.Handle("DELETE /api/messages/{id}", s.chaos(s.handleDelete))
 	s.mux.HandleFunc("GET /healthz", s.handleHealthz)
 	s.mux.HandleFunc("GET /readyz", s.handleReadyz)
 	s.mux.HandleFunc("GET /version", s.handleVersion)
+	s.mux.Handle("GET /metrics", s.metrics.handler)
 
 	return s
 }

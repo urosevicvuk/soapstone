@@ -21,8 +21,8 @@ func (r *statusRecorder) WriteHeader(code int) {
 // Unwrap daje pristup originalnom ResponseWriter-u (http.ResponseController).
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
-// logRequests ispisuje jednu liniju loga po zahtevu, posle odgovora, i
-// svakom zahtevu daje request id.
+// logRequests ispisuje jednu liniju loga po zahtevu, posle odgovora, beleži
+// zahtev u metrike i svakom zahtevu daje request id.
 //
 // Request id je oznaka po kojoj se jedan zahtev prati kroz logove. Ako ga
 // klijent ili proxy ispred nas već pošalje u X-Request-ID, koristimo njega;
@@ -47,11 +47,13 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 			route = "unmatched"
 		}
 
+		elapsed := time.Since(start)
+		s.metrics.observe(r.Method, route, rec.status, elapsed)
 		s.log.Info("request",
 			"method", r.Method,
 			"route", route,
 			"status", rec.status,
-			"duration_ms", float64(time.Since(start).Microseconds())/1000,
+			"duration_ms", float64(elapsed.Microseconds())/1000,
 			"request_id", id,
 		)
 	})
