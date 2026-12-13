@@ -1,0 +1,42 @@
+# Podešavanja za kube-prometheus-stack na vežbama: jedan kind klaster u VM-u,
+# sa malo memorije. Sve što nije ovde, ostaje kako chart kaže.
+#
+#   helm install mon prometheus-community/kube-prometheus-stack \
+#     --version <ver> -n monitoring --create-namespace \
+#     -f observability/values-kurs.yaml
+
+# Alarme gledamo u Prometheus-u (Alerts); Alertmanager, koji ih šalje dalje,
+# na vežbama ne treba.
+alertmanager:
+  enabled: false
+
+# Grafana i Prometheus na portovima koje VM prosleđuje na host.
+grafana:
+  service:
+    type: NodePort
+    nodePort: 30300
+
+prometheus:
+  service:
+    type: NodePort
+    nodePort: 30900
+  prometheusSpec:
+    # Podaci se čuvaju šest sati: dovoljno za čas, a disk i memorija ostaju mali.
+    retention: 6h
+    # Svakih 15 s, da rate(...[1m]) ima dovoljno tačaka.
+    scrapeInterval: 15s
+    # Bez ovoga Prometheus čita samo ServiceMonitor-e, PodMonitor-e i pravila
+    # sa labelom ovog release-a; ovako čita i vaše, iz bilo kog namespace-a.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+
+# Delovi control plane-a koje kind ne izlaže; bez ovoga su stalno DOWN.
+kubeEtcd:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeProxy:
+  enabled: false
