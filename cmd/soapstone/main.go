@@ -86,9 +86,10 @@ func serve() error {
 		st = store.NewPostgres(pool)
 	}
 
+	chaos := httpapi.Chaos{ErrorRate: cfg.ChaosErrorRate, Latency: cfg.ChaosLatency}
 	srv := &http.Server{
 		Addr:              ":" + strconv.Itoa(cfg.Port),
-		Handler:           httpapi.New(st, log, cfg.AppColor),
+		Handler:           httpapi.New(st, log, cfg.AppColor, chaos),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
@@ -105,6 +106,14 @@ func serve() error {
 		"log_level", cfg.LogLevel.String(),
 		"log_format", cfg.LogFormat,
 	)
+	// Namerni kvar mora da se vidi i u logu, da niko ne traži uzrok
+	// greškama koje je sam naručio.
+	if chaos.ErrorRate > 0 || chaos.Latency > 0 {
+		log.Warn("chaos is on: /api requests fail or slow down on purpose",
+			"error_rate", chaos.ErrorRate,
+			"latency_ms", chaos.Latency.Milliseconds(),
+		)
+	}
 
 	// Server radi u svojoj gorutini, a ova čeka signal ili grešku servera,
 	// na primer zauzet port.

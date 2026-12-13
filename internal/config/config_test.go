@@ -3,6 +3,7 @@ package config
 import (
 	"log/slog"
 	"testing"
+	"time"
 )
 
 func env(m map[string]string) func(string) string {
@@ -44,6 +45,13 @@ func TestLoadInvalid(t *testing.T) {
 		{"APP_COLOR": "tomato red"},
 		{"APP_COLOR": "#ff634"},
 		{"APP_COLOR": "red;}</style>"},
+		{"CHAOS_ERROR_RATE": "20%"},
+		{"CHAOS_ERROR_RATE": "1.5"},
+		{"CHAOS_ERROR_RATE": "-0.1"},
+		{"CHAOS_ERROR_RATE": "NaN"},
+		{"CHAOS_LATENCY_MS": "300ms"},
+		{"CHAOS_LATENCY_MS": "-1"},
+		{"CHAOS_LATENCY_MS": "60001"},
 	} {
 		if _, err := load(env(m)); err == nil {
 			t.Errorf("load(%v) returned no error", m)
@@ -68,5 +76,15 @@ func TestLoadDatabaseURL(t *testing.T) {
 	}
 	if c.DatabaseURL != url {
 		t.Errorf("DatabaseURL = %q, want %q", c.DatabaseURL, url)
+	}
+}
+
+func TestLoadChaos(t *testing.T) {
+	c, err := load(env(map[string]string{"CHAOS_ERROR_RATE": "0.2", "CHAOS_LATENCY_MS": "300"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.ChaosErrorRate != 0.2 || c.ChaosLatency != 300*time.Millisecond {
+		t.Errorf("chaos = %v, %v, want 0.2, 300ms", c.ChaosErrorRate, c.ChaosLatency)
 	}
 }

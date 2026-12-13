@@ -22,7 +22,7 @@ func TestReadyz(t *testing.T) {
 		t.Errorf("memory: GET /readyz = %d %q", rec.Code, rec.Body)
 	}
 
-	s := New(notReady{store.NewMemory()}, slog.New(slog.DiscardHandler), "tomato")
+	s := New(notReady{store.NewMemory()}, slog.New(slog.DiscardHandler), "tomato", Chaos{})
 	rec = do(s, "GET", "/readyz", "")
 	if rec.Code != 503 || !strings.Contains(rec.Body.String(), "database unavailable") {
 		t.Errorf("not ready: GET /readyz = %d %q", rec.Code, rec.Body)

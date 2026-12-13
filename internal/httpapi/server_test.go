@@ -15,7 +15,7 @@ import (
 // newTestServer pravi server nad praznim memorijskim skladištem, sa
 // logovima koji se bacaju, da ne zatrpavaju izlaz testova.
 func newTestServer() *Server {
-	return New(store.NewMemory(), slog.New(slog.DiscardHandler), "tomato")
+	return New(store.NewMemory(), slog.New(slog.DiscardHandler), "tomato", Chaos{})
 }
 
 // do šalje zahtev serveru i vraća odgovor, bez prave mreže.

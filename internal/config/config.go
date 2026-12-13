@@ -9,6 +9,7 @@ import (
 	"os"
 	"regexp"
 	"strconv"
+	"time"
 )
 
 // colorRe prihvata ime CSS boje ili #rgb, #rgba, #rrggbb i #rrggbbaa.
@@ -22,6 +23,10 @@ type Config struct {
 	LogFormat string // "json" ili "text"
 	// DatabaseURL je adresa baze Postgres; prazno znači memorijsko skladište.
 	DatabaseURL string
+	// Namerni kvarovi na /api rutama, za vežbe sa nadgledanjem; nula znači
+	// isključeno.
+	ChaosErrorRate float64
+	ChaosLatency   time.Duration
 }
 
 // Load čita env promenljive. Za neispravnu vrednost vraća grešku koja kaže
@@ -79,6 +84,20 @@ func load(getenv func(string) string) (Config, error) {
 
 	// URL se ne proverava ovde: to radi drajver baze, pri otvaranju pool-a.
 	c.DatabaseURL = getenv("DATABASE_URL")
+
+	// !(rate >= 0 && rate <= 1) odbija i NaN, koji ParseFloat prihvata, a
+	// za koji su obe obične provere netačne.
+	rate, err := strconv.ParseFloat(get("CHAOS_ERROR_RATE", "0"), 64)
+	if err != nil || !(rate >= 0 && rate <= 1) {
+		return c, fmt.Errorf("CHAOS_ERROR_RATE must be a number from 0 to 1, got %q", getenv("CHAOS_ERROR_RATE"))
+	}
+	c.ChaosErrorRate = rate
+
+	ms, err := strconv.Atoi(get("CHAOS_LATENCY_MS", "0"))
+	if err != nil || ms < 0 || ms > 60000 {
+		return c, fmt.Errorf("CHAOS_LATENCY_MS must be a number from 0 to 60000, got %q", getenv("CHAOS_LATENCY_MS"))
+	}
+	c.ChaosLatency = time.Duration(ms) * time.Millisecond
 
 	return c, nil
 }
